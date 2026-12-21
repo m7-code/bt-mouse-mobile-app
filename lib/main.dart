@@ -36,6 +36,7 @@ class _MousePageState extends State<MousePage> {
   bool connected = false;
   bool busy = false;
   double sensitivity = 2.0;
+  bool panelOpen = true;
   String message = 'Tap Setup to get started';
 
   Future<void> setup() async {
@@ -83,6 +84,7 @@ class _MousePageState extends State<MousePage> {
       busy = false;
       connected = c;
       connectedName = c ? d['name'] : null;
+      if (c) panelOpen = false;
       message = c
           ? 'Connected to ${d['name']}'
           : 'Could not connect. Make sure the PC Bluetooth is on and try again.';
@@ -130,10 +132,11 @@ class _MousePageState extends State<MousePage> {
           child: Center(
             child: Text(
               label,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 1,
+                letterSpacing: 0.5,
                 color: Colors.grey.shade800,
               ),
             ),
@@ -203,92 +206,112 @@ class _MousePageState extends State<MousePage> {
   }
 
   Widget connectionPanel() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade300, width: 1.5),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: connected ? Colors.green : Colors.orange,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            if (busy)
-              const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2)),
-          ]),
-          if (devices.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 84),
-              child: SingleChildScrollView(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final d in devices)
-                      ChoiceChip(
-                        avatar: const Icon(Icons.computer, size: 18),
-                        label: Text(d['name']!),
-                        selected: selectedAddress == d['address'],
-                        onSelected: busy ? null : (_) => connect(d),
-                      ),
-                  ],
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+      alignment: Alignment.topCenter,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade300, width: 1.5),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: connected ? Colors.green : Colors.orange,
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(message,
+                    maxLines: panelOpen ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              if (busy)
+                const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+              IconButton(
+                tooltip: panelOpen ? 'Collapse' : 'Expand',
+                icon: Icon(panelOpen
+                    ? Icons.keyboard_arrow_down
+                    : Icons.keyboard_arrow_up),
+                onPressed: () => setState(() => panelOpen = !panelOpen),
+              ),
+            ]),
+            if (panelOpen) ...[
+              if (devices.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 110),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final d in devices)
+                          ChoiceChip(
+                            avatar: const Icon(Icons.computer, size: 18),
+                            label: Text(d['name']!),
+                            selected: selectedAddress == d['address'],
+                            onSelected: busy ? null : (_) => connect(d),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: busy ? null : setup,
+                      icon: const Icon(Icons.bluetooth),
+                      label: const Text('Setup'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: connected ? testMove : null,
+                      icon: const Icon(Icons.north_east),
+                      label: const Text('Test'),
+                    ),
+                  ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(children: [
+                  const Icon(Icons.speed, size: 20),
+                  Expanded(
+                    child: Slider(
+                      min: 1,
+                      max: 5,
+                      divisions: 8,
+                      value: sensitivity,
+                      label: 'Speed ${sensitivity.toStringAsFixed(1)}x',
+                      onChanged: (v) => setState(() => sensitivity = v),
+                    ),
+                  ),
+                ]),
+              ),
+            ],
           ],
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: busy ? null : setup,
-                icon: const Icon(Icons.bluetooth),
-                label: const Text('Setup'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: connected ? testMove : null,
-                icon: const Icon(Icons.north_east),
-                label: const Text('Test'),
-              ),
-            ),
-          ]),
-          Row(children: [
-            const Icon(Icons.speed, size: 20),
-            Expanded(
-              child: Slider(
-                min: 1,
-                max: 5,
-                divisions: 8,
-                value: sensitivity,
-                label: 'Speed ${sensitivity.toStringAsFixed(1)}x',
-                onChanged: (v) => setState(() => sensitivity = v),
-              ),
-            ),
-          ]),
-        ],
+        ),
       ),
     );
   }
